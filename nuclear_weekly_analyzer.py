@@ -496,10 +496,31 @@ class NuclearValuationAnalyzer:
             if metrics:
                 all_metrics.append(metrics)
 
-                # Store in database
+                # Store in database (using INSERT OR REPLACE to handle duplicates)
                 conn = sqlite3.connect(self.db_path)
-                df = pd.DataFrame([metrics])
-                df.to_sql('weekly_snapshots', conn, if_exists='append', index=False)
+                cursor = conn.cursor()
+
+                # Use INSERT OR REPLACE to handle duplicates gracefully
+                cursor.execute('''
+                    INSERT OR REPLACE INTO weekly_snapshots
+                    (ticker, snapshot_date, price, market_cap, pe_ratio, forward_pe, peg_ratio,
+                     ev_ebitda, price_to_book, price_to_sales, debt_to_equity, current_ratio,
+                     roe, revenue_growth, earnings_growth, free_cash_flow, dividend_yield,
+                     analyst_target, analyst_rating, rsi, volume_avg_ratio, week_change,
+                     month_change, ytd_return, valuation_score)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (
+                    metrics['ticker'], metrics['snapshot_date'], metrics['price'],
+                    metrics['market_cap'], metrics['pe_ratio'], metrics['forward_pe'],
+                    metrics['peg_ratio'], metrics['ev_ebitda'], metrics['price_to_book'],
+                    metrics['price_to_sales'], metrics['debt_to_equity'], metrics['current_ratio'],
+                    metrics['roe'], metrics['revenue_growth'], metrics['earnings_growth'],
+                    metrics['free_cash_flow'], metrics['dividend_yield'], metrics['analyst_target'],
+                    metrics['analyst_rating'], metrics['rsi'], metrics['volume_avg_ratio'],
+                    metrics['week_change'], metrics['month_change'], metrics['ytd_return'],
+                    metrics['valuation_score']
+                ))
+                conn.commit()
                 conn.close()
 
         # Identify developments
